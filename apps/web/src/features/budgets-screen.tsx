@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { formatCurrency, formatDate, useBudgets } from '@aura/core';
+import { useBudgets, useI18n } from '@aura/core';
 import { Badge, PageHeader, SectionCard } from '@aura/ui';
 
 import { useAuth } from '@/components/auth-provider';
@@ -10,6 +10,7 @@ import { ErrorBlock, LoadingBlock } from '@/components/resource-state';
 
 export function BudgetsScreen() {
   const auth = useAuth();
+  const { t, formatCurrency, formatDate, budgetStatusLabel } = useI18n();
   const [status, setStatus] = useState<'all' | 'draft' | 'sent' | 'approved' | 'rejected' | 'expired'>('all');
   const [orderBy, setOrderBy] = useState<'createdAt' | 'updatedAt' | 'validUntil' | 'totalAmount'>(
     'createdAt',
@@ -21,28 +22,28 @@ export function BudgetsScreen() {
   });
 
   if (auth.loading || loading) {
-    return <LoadingBlock title="Orçamentos" />;
+    return <LoadingBlock title={t('nav.budgets')} />;
   }
 
   if (error || !data) {
-    return <ErrorBlock message={error ?? 'Sem orçamentos disponíveis.'} />;
+    return <ErrorBlock message={error ?? t('budgets.emptyDescription')} />;
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Propostas"
-        title="Orçamentos por evento"
-        description="Cada evento pode concentrar proposta, itens, validade e status de aprovação sem depender de uma integração externa para o MVP."
+        eyebrow={t('budgets.eyebrow')}
+        title={t('budgets.title')}
+        description={t('budgets.description')}
       />
 
       <SectionCard
-        title="Quadro de propostas"
-        description="Modelo inicial pronto para criação, revisão e acompanhamento manual."
+        title={t('budgets.listTitle')}
+        description={t('budgets.listDescription')}
       >
         <div className="mb-4 grid gap-3 md:grid-cols-2">
           <label className="space-y-2 text-sm text-stone-600">
-            <span>Status</span>
+            <span>{t('agenda.status')}</span>
             <select
               value={status}
               onChange={(event) =>
@@ -58,16 +59,16 @@ export function BudgetsScreen() {
               }
               className="w-full rounded-2xl border border-stone-200 px-4 py-3 outline-none transition focus:border-stone-950"
             >
-              <option value="all">Todos</option>
-              {['draft', 'sent', 'approved', 'rejected', 'expired'].map((item) => (
+              <option value="all">{t('budgets.allStatuses')}</option>
+              {(['draft', 'sent', 'approved', 'rejected', 'expired'] as const).map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {budgetStatusLabel(item)}
                 </option>
               ))}
             </select>
           </label>
           <label className="space-y-2 text-sm text-stone-600">
-            <span>Ordenar por</span>
+            <span>{t('clients.orderBy')}</span>
             <select
               value={orderBy}
               onChange={(event) =>
@@ -77,17 +78,17 @@ export function BudgetsScreen() {
               }
               className="w-full rounded-2xl border border-stone-200 px-4 py-3 outline-none transition focus:border-stone-950"
             >
-              <option value="createdAt">Cadastro recente</option>
-              <option value="updatedAt">Atualização recente</option>
-              <option value="validUntil">Validade</option>
-              <option value="totalAmount">Valor</option>
+              <option value="createdAt">{t('clients.order.createdAt')}</option>
+              <option value="updatedAt">{t('clients.order.updatedAt')}</option>
+              <option value="validUntil">{t('budgets.order.validUntil')}</option>
+              <option value="totalAmount">{t('budgets.order.totalAmount')}</option>
             </select>
           </label>
         </div>
 
         {!data.length ? (
           <div className="rounded-[1.5rem] border border-dashed border-stone-300 bg-stone-50 p-6 text-sm text-stone-600">
-            Nenhum orçamento corresponde aos filtros atuais.
+            {t('budgets.emptyDescription')}
           </div>
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
@@ -99,11 +100,13 @@ export function BudgetsScreen() {
                     {formatCurrency(budget.totalAmount)}
                   </p>
                   <p className="mt-1 text-sm text-stone-600">
-                    Validade {budget.validUntil ? formatDate(budget.validUntil) : 'aberta'}
+                    {budget.validUntil
+                      ? t('budgets.validUntil', { date: formatDate(budget.validUntil) })
+                      : t('budgets.noExpiry')}
                   </p>
                 </div>
                 <Badge tone={budget.status === 'approved' ? 'success' : 'warning'}>
-                  {budget.status}
+                  {budgetStatusLabel(budget.status)}
                 </Badge>
               </div>
               <div className="mt-4 space-y-2">
