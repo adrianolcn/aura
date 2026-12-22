@@ -586,7 +586,13 @@ insert into public.conversations (
   client_id,
   channel,
   external_thread_id,
+  client_phone,
   last_message_at,
+  last_inbound_at,
+  last_outbound_at,
+  last_message_preview,
+  last_message_direction,
+  last_message_status,
   status,
   created_at,
   updated_at

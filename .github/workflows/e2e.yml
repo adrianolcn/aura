@@ -8,7 +8,8 @@ on:
 jobs:
   playwright:
     name: Playwright Inbox Flow
-    if: ${{ secrets.E2E_USER_EMAIL != '' && secrets.E2E_USER_PASSWORD != '' && secrets.NEXT_PUBLIC_SUPABASE_URL != '' && secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY != '' }}
+    # `secrets` nao pode ser usado no `if` de um job; habilite com a variavel de repositorio E2E_ENABLED=true.
+    if: ${{ vars.E2E_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:

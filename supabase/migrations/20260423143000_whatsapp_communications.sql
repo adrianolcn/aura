@@ -6,24 +6,6 @@ as $$
   select regexp_replace(coalesce(value, ''), '\D', '', 'g')
 $$;
 
-create or replace function public.find_client_by_phone(
-  professional_uuid uuid,
-  phone_value text
-)
-returns uuid
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select id
-  from public.clients
-  where professional_id = professional_uuid
-    and phone_normalized = public.normalize_phone(phone_value)
-  order by updated_at desc, created_at desc
-  limit 1
-$$;
-
 alter table public.professionals
   add column if not exists whatsapp_phone_number_id text,
   add column if not exists whatsapp_business_account_id text;
@@ -62,6 +44,24 @@ begin
     ';
   end if;
 end
+$$;
+
+create or replace function public.find_client_by_phone(
+  professional_uuid uuid,
+  phone_value text
+)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select id
+  from public.clients
+  where professional_id = professional_uuid
+    and phone_normalized = public.normalize_phone(phone_value)
+  order by updated_at desc, created_at desc
+  limit 1
 $$;
 
 create index if not exists professionals_whatsapp_phone_number_id_idx
@@ -210,26 +210,27 @@ set
   last_message_status = latest.status,
   last_inbound_at = inbound.last_inbound_at,
   last_outbound_at = outbound.last_outbound_at
-from lateral (
+from public.conversations base
+cross join lateral (
   select body, direction, status, created_at
   from public.messages message
-  where message.conversation_id = conversation.id
+  where message.conversation_id = base.id
   order by message.created_at desc
   limit 1
 ) latest
 left join lateral (
   select max(created_at) as last_inbound_at
   from public.messages message
-  where message.conversation_id = conversation.id
+  where message.conversation_id = base.id
     and message.direction = 'inbound'
 ) inbound on true
 left join lateral (
   select max(created_at) as last_outbound_at
   from public.messages message
-  where message.conversation_id = conversation.id
+  where message.conversation_id = base.id
     and message.direction = 'outbound'
 ) outbound on true
-where true;
+where conversation.id = base.id;
 
 update public.message_templates
 set
