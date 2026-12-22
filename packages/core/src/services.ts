@@ -48,6 +48,7 @@ import { getCurrentProfessional } from './auth';
 import { AppError, logError, toAppError, toUserMessage } from './errors';
 import type { AuraSupabaseClient } from './supabase';
 import { removeStorageFile, uploadStorageFile } from './uploads';
+import { countContractsInProgress, sumOpenBudgets, UPCOMING_APPOINTMENT_STATUSES } from './dashboard-rules';
 
 export type DashboardSummary = {
   professional: Professional | null;
@@ -615,6 +616,7 @@ export async function getDashboardSummary(client: AuraSupabaseClient): Promise<D
         .from('appointments')
         .select('*')
         .gte('starts_at', new Date().toISOString())
+        .in('status', UPCOMING_APPOINTMENT_STATUSES)
         .order('starts_at', { ascending: true })
         .limit(5),
       client.from('client_events').select('*'),
@@ -641,11 +643,9 @@ export async function getDashboardSummary(client: AuraSupabaseClient): Promise<D
       activeClients: clients.length,
       bookedEvents: events.filter((item) => item.status === 'booked').length,
       pendingBudgets: budgets.filter((item) => item.status === 'sent').length,
-      contractsInProgress: contracts.filter((item) => item.status !== 'signed').length,
+      contractsInProgress: countContractsInProgress(contracts),
       nextAppointments: appointments,
-      revenuePipeline: budgets
-        .filter((item) => item.status !== 'approved')
-        .reduce((sum, item) => sum + item.totalAmount, 0),
+      revenuePipeline: sumOpenBudgets(budgets),
       topClients: clients.slice(0, 3).map((item) => ({
         id: item.id,
         fullName: item.fullName,

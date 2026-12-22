@@ -4,6 +4,7 @@ import type { TestGroup } from './test-types.js';
 
 import { testGroup as authRoutingGroup } from '../apps/web/src/lib/auth-routing.test.js';
 import { testGroup as communicationsIntegrationGroup } from '../packages/core/src/communications.integration.test.js';
+import { testGroup as dashboardRulesGroup } from '../packages/core/src/dashboard-rules.test.js';
 import { testGroup as edgeFunctionsIntegrationGroup } from '../packages/core/src/edge-functions.integration.test.js';
 import { testGroup as errorsGroup } from '../packages/core/src/errors.test.js';
 import { testGroup as i18nGroup } from '../packages/core/src/i18n.test.js';
@@ -15,6 +16,7 @@ import { testGroup as typesGroup } from '../packages/types/src/index.test.js';
 const groups: TestGroup[] = [
   authRoutingGroup,
   communicationsIntegrationGroup,
+  dashboardRulesGroup,
   edgeFunctionsIntegrationGroup,
   errorsGroup,
   i18nGroup,
