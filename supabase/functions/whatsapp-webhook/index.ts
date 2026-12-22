@@ -1,13 +1,16 @@
 import {
+  applyInboundToConversation,
   createInboundMessage,
   createServiceClient,
   ensureConversation,
+  findMessageByExternalId,
+  hasMessageStatus,
   jsonResponse,
   recordMessageStatus,
   registerIntegrationLog,
   resolveClientByPhone,
   resolveProfessionalByWhatsApp,
-  updateConversationSnapshot,
+  resumeIntegrationLog,
   updateIntegrationLog,
   updateLastMessageStatus,
   updateMessageDelivery,
@@ -43,6 +46,7 @@ Deno.serve(async (request) => {
     const payload = await request.json();
     const events = parseWhatsAppWebhookEvents(payload);
     const results: Array<Record<string, unknown>> = [];
+    let shouldRetry = false;
 
     for (const event of events) {
       const professional = await resolveProfessionalByWhatsApp(service, {
@@ -75,14 +79,21 @@ Deno.serve(async (request) => {
             : {},
       });
 
-      if (!log.inserted || !log.row) {
+      const resumed = log.row ? null : await resumeIntegrationLog(service, eventKey);
+      const logRow = log.row ?? resumed?.row;
+
+      if (!logRow) {
+        const inProgress = resumed?.state === 'in_progress';
+        shouldRetry ||= inProgress;
         results.push({
           eventType: event.eventType,
           externalMessageId: event.externalMessageId,
-          status: 'duplicate_skipped',
+          status: inProgress ? 'in_progress' : 'duplicate_skipped',
         });
         continue;
       }
+
+      const logId = String((logRow as Record<string, unknown>).id);
 
       try {
         if (event.eventType === 'message') {
@@ -93,7 +104,7 @@ Deno.serve(async (request) => {
           );
 
           if (!client) {
-            await updateIntegrationLog(service, String((log.row as Record<string, unknown>).id), {
+            await updateIntegrationLog(service, logId, {
               status: 'failed',
               errorMessage: 'Client not found for inbound phone.',
             });
@@ -110,13 +121,13 @@ Deno.serve(async (request) => {
             clientId: client.id,
             clientPhone: client.phone,
             externalThreadId: event.externalThreadId,
-            lastMessageAt: event.receivedAt,
-            lastMessagePreview: event.body,
-            lastMessageDirection: 'inbound',
-            lastMessageStatus: 'received',
           });
 
-          const message = await createInboundMessage(service, {
+          // Na retomada, a mensagem pode já ter sido gravada antes da falha.
+          const saved = resumed
+            ? await findMessageByExternalId(service, professional.id, event.externalMessageId)
+            : null;
+          const message = saved ?? await createInboundMessage(service, {
             professionalId: professional.id,
             clientId: client.id,
             conversationId: conversation.id,
@@ -130,15 +141,13 @@ Deno.serve(async (request) => {
                 : {},
           });
 
-          await updateConversationSnapshot(service, conversation.id, {
+          await applyInboundToConversation(service, conversation, {
             externalThreadId: event.externalThreadId,
-            lastMessageAt: event.receivedAt,
-            lastMessagePreview: event.body,
-            lastMessageDirection: 'inbound',
-            lastMessageStatus: 'received',
+            receivedAt: event.receivedAt,
+            body: event.body,
           });
 
-          await updateIntegrationLog(service, String((log.row as Record<string, unknown>).id), {
+          await updateIntegrationLog(service, logId, {
             status: 'processed',
             clientId: client.id,
             conversationId: conversation.id,
@@ -159,16 +168,10 @@ Deno.serve(async (request) => {
           continue;
         }
 
-        const messageResponse = await service
-          .from('messages')
-          .select('*')
-          .eq('professional_id', professional.id)
-          .eq('channel', 'whatsapp')
-          .eq('external_message_id', event.externalMessageId)
-          .maybeSingle();
+        const messageRow = await findMessageByExternalId(service, professional.id, event.externalMessageId);
 
-        if (messageResponse.error || !messageResponse.data) {
-          await updateIntegrationLog(service, String((log.row as Record<string, unknown>).id), {
+        if (!messageRow) {
+          await updateIntegrationLog(service, logId, {
             status: 'skipped',
             errorMessage: 'Message not found for status update.',
           });
@@ -180,7 +183,6 @@ Deno.serve(async (request) => {
           continue;
         }
 
-        const messageRow = messageResponse.data as Record<string, unknown>;
         const updatedMessage = await updateMessageDelivery(service, {
           messageId: String(messageRow.id),
           currentStatus: String(messageRow.status),
@@ -189,19 +191,29 @@ Deno.serve(async (request) => {
           errorMessage: event.errorMessage,
         });
 
-        await recordMessageStatus(service, {
-          professionalId: professional.id,
-          clientId: String(messageRow.client_id),
-          conversationId: String(messageRow.conversation_id),
-          messageId: String(messageRow.id),
-          externalMessageId: event.externalMessageId,
-          status: event.status,
-          occurredAt: event.occurredAt,
-          payload:
-            event.rawPayload && typeof event.rawPayload === 'object' && !Array.isArray(event.rawPayload)
-              ? (event.rawPayload as Record<string, string | number | boolean | null | object>)
-              : {},
-        });
+        const alreadyRecorded =
+          resumed !== null &&
+          (await hasMessageStatus(service, {
+            messageId: messageRow.id,
+            status: event.status,
+            occurredAt: event.occurredAt,
+          }));
+
+        if (!alreadyRecorded) {
+          await recordMessageStatus(service, {
+            professionalId: professional.id,
+            clientId: String(messageRow.client_id),
+            conversationId: String(messageRow.conversation_id),
+            messageId: String(messageRow.id),
+            externalMessageId: event.externalMessageId,
+            status: event.status,
+            occurredAt: event.occurredAt,
+            payload:
+              event.rawPayload && typeof event.rawPayload === 'object' && !Array.isArray(event.rawPayload)
+                ? (event.rawPayload as Record<string, string | number | boolean | null | object>)
+                : {},
+          });
+        }
 
         await updateLastMessageStatus(service, {
           conversationId: String(messageRow.conversation_id),
@@ -209,7 +221,7 @@ Deno.serve(async (request) => {
           status: updatedMessage.status,
         });
 
-        await updateIntegrationLog(service, String((log.row as Record<string, unknown>).id), {
+        await updateIntegrationLog(service, logId, {
           status: 'processed',
           clientId: String(messageRow.client_id),
           conversationId: String(messageRow.conversation_id),
@@ -226,7 +238,9 @@ Deno.serve(async (request) => {
           messageStatus: event.status,
         });
       } catch (reason) {
-        await updateIntegrationLog(service, String((log.row as Record<string, unknown>).id), {
+        shouldRetry = true;
+        console.error('[aura-whatsapp-webhook]', reason);
+        await updateIntegrationLog(service, logId, {
           status: 'failed',
           errorMessage: reason instanceof Error ? reason.message : String(reason),
         });
@@ -239,10 +253,14 @@ Deno.serve(async (request) => {
       }
     }
 
-    return jsonResponse({
-      processed: results,
-      count: results.length,
-    });
+    // Fora de 2xx a Meta reenvia o lote; os eventos já processados são ignorados pela chave.
+    return jsonResponse(
+      {
+        processed: results,
+        count: results.length,
+      },
+      shouldRetry ? 500 : 200,
+    );
   } catch (reason) {
     console.error('[aura-whatsapp-webhook]', reason);
     await captureEdgeError(reason, {

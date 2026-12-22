@@ -226,7 +226,12 @@ export async function resolveClientByPhone(
     phone_value: phone,
   });
 
-  if (clientIdResponse.error || !clientIdResponse.data) {
+  // Falha na consulta não é "cliente não encontrada": precisa chegar ao webhook para o evento ser reenviado.
+  if (clientIdResponse.error) {
+    throw new Error(clientIdResponse.error.message);
+  }
+
+  if (!clientIdResponse.data) {
     return null;
   }
 
@@ -237,7 +242,7 @@ export async function resolveClientByPhone(
     .single();
 
   if (clientResponse.error || !clientResponse.data) {
-    return null;
+    throw new Error(clientResponse.error?.message ?? 'Could not load client.');
   }
 
   return clientResponse.data as ClientRow;
@@ -358,6 +363,37 @@ export async function updateConversationSnapshot(
   }
 
   return response.data as ConversationRow;
+}
+
+/** Um reenvio pode chegar depois de mensagens mais novas: nesse caso o resumo da conversa fica como está. */
+export async function applyInboundToConversation(
+  service: DbClient,
+  conversation: ConversationRow,
+  input: { externalThreadId?: string; receivedAt: string; body: string },
+) {
+  const isBefore = (value?: string | null) => !value || new Date(value) <= new Date(input.receivedAt);
+
+  if (isBefore(conversation.last_message_at)) {
+    await updateConversationSnapshot(service, conversation.id, {
+      externalThreadId: input.externalThreadId,
+      lastMessageAt: input.receivedAt,
+      lastMessagePreview: input.body,
+      lastMessageDirection: 'inbound',
+      lastMessageStatus: 'received',
+    });
+    return;
+  }
+
+  if (isBefore(conversation.last_inbound_at)) {
+    const response = await service
+      .from('conversations')
+      .update({ last_inbound_at: input.receivedAt })
+      .eq('id', conversation.id);
+
+    if (response.error) {
+      throw new Error(response.error.message);
+    }
+  }
 }
 
 /** Reflete o status na lista de conversas só quando a mensagem ainda é a última: preview, data e direção não mudam. */
@@ -515,6 +551,45 @@ export async function registerIntegrationLog(
   };
 }
 
+const STALE_LOG_MS = 5 * 60 * 1000;
+
+/**
+ * Reenvio de um evento já registrado. Retoma o que falhou ou parou no meio; a troca de status é atômica,
+ * então só uma execução fica com o evento.
+ */
+export async function resumeIntegrationLog(service: DbClient, eventKey: string) {
+  const now = Date.now();
+  const claimed = await service
+    .from('integration_logs')
+    .update({ status: 'received', error_message: null, updated_at: new Date(now).toISOString() })
+    .eq('channel', 'whatsapp')
+    .eq('event_key', eventKey)
+    .or(`status.eq.failed,and(status.eq.received,updated_at.lt."${new Date(now - STALE_LOG_MS).toISOString()}")`)
+    .select('*')
+    .maybeSingle();
+
+  if (claimed.error) {
+    throw new Error(claimed.error.message);
+  }
+
+  if (claimed.data) {
+    return { state: 'resumed' as const, row: claimed.data };
+  }
+
+  const existing = await service
+    .from('integration_logs')
+    .select('status')
+    .eq('channel', 'whatsapp')
+    .eq('event_key', eventKey)
+    .maybeSingle();
+
+  if (existing.error) {
+    throw new Error(existing.error.message);
+  }
+
+  return { state: existing.data?.status === 'received' ? ('in_progress' as const) : ('done' as const), row: null };
+}
+
 export async function updateIntegrationLog(
   service: DbClient,
   logId: string,
@@ -546,6 +621,26 @@ export async function updateIntegrationLog(
   }
 
   return response.data;
+}
+
+export async function findMessageByExternalId(
+  service: DbClient,
+  professionalId: string,
+  externalMessageId: string,
+) {
+  const response = await service
+    .from('messages')
+    .select('*')
+    .eq('professional_id', professionalId)
+    .eq('channel', 'whatsapp')
+    .eq('external_message_id', externalMessageId)
+    .maybeSingle();
+
+  if (response.error) {
+    throw new Error(response.error.message);
+  }
+
+  return response.data as MessageRow | null;
 }
 
 export async function createInboundMessage(
@@ -621,6 +716,26 @@ export async function recordMessageStatus(
   }
 
   return response.data;
+}
+
+export async function hasMessageStatus(
+  service: DbClient,
+  input: { messageId: string; status: string; occurredAt: string },
+) {
+  const response = await service
+    .from('message_status_events')
+    .select('id')
+    .eq('message_id', input.messageId)
+    .eq('status', input.status)
+    .eq('occurred_at', input.occurredAt)
+    .limit(1)
+    .maybeSingle();
+
+  if (response.error) {
+    throw new Error(response.error.message);
+  }
+
+  return Boolean(response.data);
 }
 
 export async function updateMessageDelivery(
