@@ -72,7 +72,22 @@ export const testGroup: TestGroup = {
           ],
           notes: [],
           media: [],
-          budgets: [],
+          budgets: [
+            {
+              id: 'b1',
+              professionalId: client.professionalId,
+              clientId: client.id,
+              eventId: 'e1',
+              status: 'sent',
+              currency: 'BRL',
+              subtotal: 600,
+              discountAmount: 0,
+              totalAmount: 600,
+              items: [],
+              createdAt: '2026-04-03T12:00:00.000Z',
+              updatedAt: '2026-04-03T12:00:00.000Z',
+            },
+          ],
           appointments: [],
           contracts: [
             {
@@ -123,15 +138,30 @@ export const testGroup: TestGroup = {
             },
           ],
           conversation: undefined,
-          messageStatusEvents: [],
+          messageStatusEvents: [
+            {
+              id: 'm1',
+              professionalId: client.professionalId,
+              clientId: client.id,
+              conversationId: 'conv1',
+              messageId: 'msg1',
+              status: 'delivered',
+              payload: {},
+              occurredAt: '2026-04-01T12:00:00.000Z',
+              createdAt: '2026-04-01T12:00:00.000Z',
+            },
+          ],
           notificationLogs: [],
         });
 
         assert.deepEqual(
           timeline.map((item) => item.kind),
-          ['document', 'contract', 'event', 'client'],
+          ['document', 'contract', 'budget', 'event', 'message', 'client'],
         );
         assert.equal(timeline[0].title, 'briefing.pdf');
+        assert.equal(timeline[1].description, 'Upload concluído');
+        assert.equal(timeline[2].title, 'Orçamento: Enviado');
+        assert.equal(timeline[4].title, 'Status de mensagem: Entregue');
       },
     },
   ],
