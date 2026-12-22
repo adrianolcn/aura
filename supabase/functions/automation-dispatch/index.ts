@@ -1,3 +1,4 @@
+import { shouldNotifyTarget } from '../../../packages/core/src/automation-rules.ts';
 import {
   assertJobSecret,
   authenticateRequest,
@@ -537,7 +538,16 @@ Deno.serve(async (request) => {
                   ? (rule.payload.appointmentType as string | undefined)
                   : undefined;
 
-              if (payloadStatus && appointment.status !== payloadStatus) {
+              if (
+                !shouldNotifyTarget({
+                  triggerType: rule.trigger_type,
+                  offsetMinutes: rule.event_offset_minutes,
+                  ruleStatus: payloadStatus,
+                  targetStatus: appointment.status,
+                  startsAt: appointment.starts_at,
+                  now,
+                })
+              ) {
                 continue;
               }
 
@@ -675,7 +685,16 @@ Deno.serve(async (request) => {
                 ? (rule.payload.status as string | undefined)
                 : undefined;
 
-            if (payloadStatus && event.status !== payloadStatus) {
+            if (
+              !shouldNotifyTarget({
+                triggerType: rule.trigger_type,
+                offsetMinutes: rule.event_offset_minutes,
+                ruleStatus: payloadStatus,
+                targetStatus: event.status,
+                startsAt: event.event_date,
+                now,
+              })
+            ) {
               continue;
             }
 

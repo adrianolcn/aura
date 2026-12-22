@@ -33,3 +33,8 @@ Cada rodada cria:
 - `trial_reminder`
 - `day_before_guidance`
 - `follow_up`
+
+Quem fica de fora:
+
+- lembretes com offset negativo e `appointment_confirmation` não saem depois do início do atendimento ou evento
+- cancelados e faltas não recebem mensagem, a não ser que a regra peça esse status em `payload.status`
