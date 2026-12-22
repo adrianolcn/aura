@@ -20,6 +20,7 @@ type ProfessionalRow = {
   auth_user_id: string;
   full_name: string;
   business_name: string;
+  timezone?: string | null;
   whatsapp_phone: string;
   whatsapp_phone_number_id?: string | null;
   whatsapp_business_account_id?: string | null;
