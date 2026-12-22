@@ -210,26 +210,27 @@ set
   last_message_status = latest.status,
   last_inbound_at = inbound.last_inbound_at,
   last_outbound_at = outbound.last_outbound_at
-from lateral (
+from public.conversations base
+cross join lateral (
   select body, direction, status, created_at
   from public.messages message
-  where message.conversation_id = conversation.id
+  where message.conversation_id = base.id
   order by message.created_at desc
   limit 1
 ) latest
 left join lateral (
   select max(created_at) as last_inbound_at
   from public.messages message
-  where message.conversation_id = conversation.id
+  where message.conversation_id = base.id
     and message.direction = 'inbound'
 ) inbound on true
 left join lateral (
   select max(created_at) as last_outbound_at
   from public.messages message
-  where message.conversation_id = conversation.id
+  where message.conversation_id = base.id
     and message.direction = 'outbound'
 ) outbound on true
-where true;
+where conversation.id = base.id;
 
 update public.message_templates
 set
