@@ -5,7 +5,7 @@ Este documento consolida o fluxo de abertura controlada da AURA para piloto assi
 ## Pré-requisitos
 
 - `staging-validation` verde no GitHub Actions.
-- Webhook configurado na Meta com `WHATSAPP_WEBHOOK_VERIFY_TOKEN`.
+- Webhook configurado na Meta com `WHATSAPP_WEBHOOK_VERIFY_TOKEN` e `WHATSAPP_APP_SECRET` cadastrado nas Edge Functions.
 - `WHATSAPP_ACCESS_TOKEN` válido e template aprovado vinculado no staging.
 - `AUTOMATION_JOB_SECRET` e `AURA_AUTOMATION_DISPATCH_URL` configurados.
 - Observabilidade externa ativa em web, mobile e Edge Functions.

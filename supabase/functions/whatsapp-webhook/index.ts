@@ -14,6 +14,7 @@ import {
 import { captureEdgeError, captureEdgeMessage } from '../_shared/observability.ts';
 import {
   getWebhookVerificationResponse,
+  isValidWebhookSignature,
   parseWhatsAppWebhookEvents,
 } from '../../../packages/core/src/whatsapp.ts';
 
@@ -36,10 +37,26 @@ Deno.serve(async (request) => {
     return new Response('Method not allowed', { status: 405 });
   }
 
+  // A função roda sem JWT e com service role: só a assinatura da Meta prova a origem do evento.
+  const appSecret = Deno.env.get('WHATSAPP_APP_SECRET');
+  if (!appSecret) {
+    const reason = new Error('Missing environment variable: WHATSAPP_APP_SECRET');
+    console.error('[aura-whatsapp-webhook]', reason);
+    await captureEdgeError(reason, {
+      function: 'whatsapp-webhook',
+    });
+    return jsonResponse({ error: 'Webhook is not configured.' }, 500);
+  }
+
+  const rawBody = await request.arrayBuffer();
+  if (!(await isValidWebhookSignature(rawBody, request.headers.get('x-hub-signature-256'), appSecret))) {
+    return jsonResponse({ error: 'Invalid signature.' }, 401);
+  }
+
   const service = createServiceClient();
 
   try {
-    const payload = await request.json();
+    const payload = JSON.parse(new TextDecoder().decode(rawBody));
     const events = parseWhatsAppWebhookEvents(payload);
     const results: Array<Record<string, unknown>> = [];
 

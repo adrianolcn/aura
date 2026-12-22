@@ -189,6 +189,36 @@ export function getWebhookVerificationResponse(searchParams: URLSearchParams, ve
   };
 }
 
+/**
+ * Confere o cabeçalho `X-Hub-Signature-256` da Meta: HMAC-SHA256 do corpo bruto com o App Secret.
+ * Usa os bytes recebidos (e não o JSON reserializado) e `crypto.subtle.verify`, que compara em tempo constante.
+ */
+export async function isValidWebhookSignature(
+  rawBody: ArrayBuffer,
+  signatureHeader: string | null,
+  appSecret: string,
+) {
+  const hexSignature = /^sha256=([0-9a-f]{64})$/i.exec(signatureHeader ?? '')?.[1];
+  if (!hexSignature || !appSecret) {
+    return false;
+  }
+
+  const signature = new Uint8Array(32);
+  for (let index = 0; index < signature.length; index += 1) {
+    signature[index] = Number.parseInt(hexSignature.slice(index * 2, index * 2 + 2), 16);
+  }
+
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(appSecret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['verify'],
+  );
+
+  return crypto.subtle.verify('HMAC', key, signature, rawBody);
+}
+
 export function parseWhatsAppWebhookEvents(payload: unknown): WhatsAppNormalizedEvent[] {
   const root = asRecord(payload);
   const entries = asArray(root?.entry);

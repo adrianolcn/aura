@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 
 import { createClient } from '@supabase/supabase-js';
 
@@ -125,12 +125,19 @@ async function createTenant(label: string) {
 }
 
 async function invokeWebhook(edgeBaseUrl: string, payload: Record<string, unknown>) {
+  const appSecret = process.env.WHATSAPP_APP_SECRET;
+  if (!appSecret) {
+    throw new Error('WHATSAPP_APP_SECRET is required to sign webhook integration requests.');
+  }
+
+  const body = JSON.stringify(payload);
   const response = await fetch(`${edgeBaseUrl}/whatsapp-webhook`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      'X-Hub-Signature-256': `sha256=${createHmac('sha256', appSecret).update(body).digest('hex')}`,
     },
-    body: JSON.stringify(payload),
+    body,
   });
 
   if (!response.ok) {
