@@ -9,6 +9,7 @@ import {
   resolveProfessionalByWhatsApp,
   updateConversationSnapshot,
   updateIntegrationLog,
+  updateLastMessageStatus,
   updateMessageDelivery,
 } from '../_shared/communications.ts';
 import { captureEdgeError, captureEdgeMessage } from '../_shared/observability.ts';
@@ -182,6 +183,7 @@ Deno.serve(async (request) => {
         const messageRow = messageResponse.data as Record<string, unknown>;
         const updatedMessage = await updateMessageDelivery(service, {
           messageId: String(messageRow.id),
+          currentStatus: String(messageRow.status),
           status: event.status,
           occurredAt: event.occurredAt,
           errorMessage: event.errorMessage,
@@ -201,11 +203,10 @@ Deno.serve(async (request) => {
               : {},
         });
 
-        await updateConversationSnapshot(service, String(messageRow.conversation_id), {
-          lastMessageAt: event.occurredAt,
-          lastMessagePreview: String(messageRow.body),
-          lastMessageDirection: String(messageRow.direction) === 'inbound' ? 'inbound' : 'outbound',
-          lastMessageStatus: event.status,
+        await updateLastMessageStatus(service, {
+          conversationId: String(messageRow.conversation_id),
+          messageId: String(messageRow.id),
+          status: updatedMessage.status,
         });
 
         await updateIntegrationLog(service, String((log.row as Record<string, unknown>).id), {

@@ -8,6 +8,7 @@ import {
   normalizePhone,
   parseWhatsAppWebhookEvents,
   sendWhatsAppCloudRequest,
+  shouldAdvanceMessageStatus,
 } from './whatsapp';
 
 export const testGroup: TestGroup = {
@@ -127,6 +128,18 @@ export const testGroup: TestGroup = {
 
         assert.equal(payload.text.body, 'Mensagem livre');
         assert.equal(payload.text.preview_url, false);
+      },
+    },
+    {
+      name: 'never moves a message status backwards when webhook events arrive out of order',
+      run: () => {
+        assert.equal(shouldAdvanceMessageStatus('accepted', 'sent'), true);
+        assert.equal(shouldAdvanceMessageStatus('sent', 'read'), true);
+        assert.equal(shouldAdvanceMessageStatus('sent', 'failed'), true);
+        assert.equal(shouldAdvanceMessageStatus('read', 'delivered'), false);
+        assert.equal(shouldAdvanceMessageStatus('delivered', 'sent'), false);
+        assert.equal(shouldAdvanceMessageStatus('delivered', 'failed'), false);
+        assert.equal(shouldAdvanceMessageStatus('failed', 'sent'), false);
       },
     },
     {
