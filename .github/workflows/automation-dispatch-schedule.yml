@@ -12,7 +12,8 @@ concurrency:
 jobs:
   dispatch:
     name: Trigger automation-dispatch
-    if: ${{ secrets.AURA_AUTOMATION_DISPATCH_URL != '' && secrets.AUTOMATION_JOB_SECRET != '' }}
+    # `secrets` nao pode ser usado no `if` de um job; habilite com a variavel de repositorio AUTOMATION_DISPATCH_ENABLED=true.
+    if: ${{ vars.AUTOMATION_DISPATCH_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

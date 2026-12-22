@@ -15,3 +15,5 @@ supabase/.temp
 .playwright
 playwright-report
 test-results
+.test-dist
+_tmp_*
