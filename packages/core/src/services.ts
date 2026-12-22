@@ -502,11 +502,6 @@ export function calculateBudgetTotals(input: BudgetInput) {
   };
 }
 
-// The timeline is written in Portuguese, like the rest of its titles.
-const budgetStatus = budgetStatusLabels['pt-BR'];
-const contractStatus = contractStatusLabels['pt-BR'];
-const messageStatus = messageStatusLabels['pt-BR'];
-
 export function buildClientTimeline(snapshot: Omit<ClientWorkspaceSnapshot, 'timeline'>): TimelineEntry[] {
   const clientEntry: TimelineEntry = {
     id: snapshot.client.id,
@@ -515,6 +510,11 @@ export function buildClientTimeline(snapshot: Omit<ClientWorkspaceSnapshot, 'tim
     description: snapshot.client.notes ?? snapshot.client.phone,
     happenedAt: snapshot.client.createdAt,
   };
+
+  // The timeline is written in Portuguese, like the rest of its titles.
+  const budgetStatus = budgetStatusLabels['pt-BR'];
+  const contractStatus = contractStatusLabels['pt-BR'];
+  const messageStatus = messageStatusLabels['pt-BR'];
 
   const documentEntries = snapshot.documents
     .filter((item) => item.documentType !== 'contract')
