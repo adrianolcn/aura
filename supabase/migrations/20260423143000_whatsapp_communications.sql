@@ -6,24 +6,6 @@ as $$
   select regexp_replace(coalesce(value, ''), '\D', '', 'g')
 $$;
 
-create or replace function public.find_client_by_phone(
-  professional_uuid uuid,
-  phone_value text
-)
-returns uuid
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select id
-  from public.clients
-  where professional_id = professional_uuid
-    and phone_normalized = public.normalize_phone(phone_value)
-  order by updated_at desc, created_at desc
-  limit 1
-$$;
-
 alter table public.professionals
   add column if not exists whatsapp_phone_number_id text,
   add column if not exists whatsapp_business_account_id text;
@@ -62,6 +44,24 @@ begin
     ';
   end if;
 end
+$$;
+
+create or replace function public.find_client_by_phone(
+  professional_uuid uuid,
+  phone_value text
+)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select id
+  from public.clients
+  where professional_id = professional_uuid
+    and phone_normalized = public.normalize_phone(phone_value)
+  order by updated_at desc, created_at desc
+  limit 1
 $$;
 
 create index if not exists professionals_whatsapp_phone_number_id_idx
