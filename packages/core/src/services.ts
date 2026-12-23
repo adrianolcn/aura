@@ -45,6 +45,7 @@ import {
 } from '@aura/types';
 
 import { getCurrentProfessional } from './auth';
+import { resolveBudgetSentAt } from './budget-sent-at';
 import { AppError, logError, toAppError, toUserMessage } from './errors';
 import type { AuraSupabaseClient } from './supabase';
 import { removeStorageFile, uploadStorageFile } from './uploads';
@@ -1031,7 +1032,17 @@ export async function upsertBudget(
     const payload = budgetInputSchema.parse(input);
     assertBudgetDiscount(payload);
     const totals = calculateBudgetTotals(payload);
-    const sentAt = payload.status === 'sent' ? new Date().toISOString() : null;
+    const current = budgetId
+      ? (assertResponse(
+          await client.from('budgets').select('sent_at').eq('id', budgetId).single(),
+          'Não foi possível carregar o orçamento.',
+        ) as Row)
+      : null;
+    const sentAt = resolveBudgetSentAt(
+      payload.status,
+      current?.sent_at ? String(current.sent_at) : null,
+      new Date().toISOString(),
+    );
 
     const budgetResponse = budgetId
       ? await client

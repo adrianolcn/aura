@@ -10,6 +10,7 @@ import { testGroup as errorsGroup } from '../packages/core/src/errors.test.js';
 import { testGroup as formattersGroup } from '../packages/core/src/formatters.test.js';
 import { testGroup as i18nGroup } from '../packages/core/src/i18n.test.js';
 import { testGroup as servicesGroup } from '../packages/core/src/services.test.js';
+import { testGroup as budgetSentAtGroup } from '../packages/core/src/budget-sent-at.test.js';
 import { testGroup as uploadsGroup } from '../packages/core/src/uploads.test.js';
 import { testGroup as whatsappGroup } from '../packages/core/src/whatsapp.test.js';
 import { testGroup as typesGroup } from '../packages/types/src/index.test.js';
@@ -23,6 +24,7 @@ const groups: TestGroup[] = [
   formattersGroup,
   i18nGroup,
   servicesGroup,
+  budgetSentAtGroup,
   uploadsGroup,
   whatsappGroup,
   typesGroup,
