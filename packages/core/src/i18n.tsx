@@ -189,6 +189,19 @@ const dictionaries = {
     'agenda.emptyTitle': 'Agenda vazia',
     'agenda.emptyDescription':
       'Nenhum compromisso encontrado para o período e status selecionados.',
+    'budgets.eyebrow': 'Propostas',
+    'budgets.title': 'Orçamentos por evento',
+    'budgets.description':
+      'Cada evento pode concentrar proposta, itens, validade e status de aprovação sem depender de uma integração externa para o MVP.',
+    'budgets.listTitle': 'Quadro de propostas',
+    'budgets.listDescription':
+      'Modelo inicial pronto para criação, revisão e acompanhamento manual.',
+    'budgets.emptyDescription': 'Nenhum orçamento corresponde aos filtros atuais.',
+    'budgets.allStatuses': 'Todos',
+    'budgets.order.validUntil': 'Validade',
+    'budgets.order.totalAmount': 'Valor',
+    'budgets.validUntil': 'Validade {date}',
+    'budgets.noExpiry': 'Validade aberta',
     'contracts.eyebrow': 'Contratos',
     'contracts.title': 'Documentos e status',
     'contracts.description':
@@ -568,6 +581,18 @@ const dictionaries = {
     'agenda.emptyTitle': 'Empty schedule',
     'agenda.emptyDescription':
       'No appointments were found for the selected period and status.',
+    'budgets.eyebrow': 'Proposals',
+    'budgets.title': 'Budgets by event',
+    'budgets.description':
+      'Each event can hold its proposal, items, expiry date and approval status without relying on an external integration for the MVP.',
+    'budgets.listTitle': 'Proposal board',
+    'budgets.listDescription': 'Initial model ready for manual creation, review and follow-up.',
+    'budgets.emptyDescription': 'No budgets match the current filters.',
+    'budgets.allStatuses': 'All',
+    'budgets.order.validUntil': 'Expiry date',
+    'budgets.order.totalAmount': 'Amount',
+    'budgets.validUntil': 'Valid until {date}',
+    'budgets.noExpiry': 'No expiry date',
     'contracts.eyebrow': 'Contracts',
     'contracts.title': 'Documents and status',
     'contracts.description':
