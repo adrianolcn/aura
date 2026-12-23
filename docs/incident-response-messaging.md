@@ -23,6 +23,8 @@
 Webhook:
 
 - validar `WHATSAPP_WEBHOOK_VERIFY_TOKEN`
+- resposta 401: conferir se `WHATSAPP_APP_SECRET` é o App Secret do mesmo app da Meta
+- resposta 500 "Webhook is not configured": `WHATSAPP_APP_SECRET` não está cadastrado na função
 - validar URL publicada
 - confirmar `phone_number_id`
 

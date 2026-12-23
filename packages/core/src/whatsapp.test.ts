@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import type { TestGroup } from '../../../scripts/test-types.js';
 
 import {
   buildWhatsAppTemplatePayload,
   buildWhatsAppTextPayload,
   getWebhookVerificationResponse,
+  isValidWebhookSignature,
   normalizePhone,
   parseWhatsAppWebhookEvents,
   sendWhatsAppCloudRequest,
@@ -115,6 +117,21 @@ export const testGroup: TestGroup = {
         assert.equal(success.status, 200);
         assert.equal(success.body, '12345');
         assert.equal(failure.status, 403);
+      },
+    },
+    {
+      name: 'accepts only webhook bodies signed with the app secret',
+      run: async () => {
+        const encode = (value: string) => new TextEncoder().encode(value).buffer as ArrayBuffer;
+        const body = '{"entry":[{"note":"ação"}]}';
+        const signature = `sha256=${createHmac('sha256', 'app-secret').update(body).digest('hex')}`;
+
+        assert.equal(await isValidWebhookSignature(encode(body), signature, 'app-secret'), true);
+        assert.equal(await isValidWebhookSignature(encode(`${body} `), signature, 'app-secret'), false);
+        assert.equal(await isValidWebhookSignature(encode(body), signature, 'other-secret'), false);
+        assert.equal(await isValidWebhookSignature(encode(body), null, 'app-secret'), false);
+        assert.equal(await isValidWebhookSignature(encode(body), 'sha256=1234', 'app-secret'), false);
+        assert.equal(await isValidWebhookSignature(encode(body), signature, ''), false);
       },
     },
     {

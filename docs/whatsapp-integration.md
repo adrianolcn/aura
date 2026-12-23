@@ -14,6 +14,7 @@
 - template aprovado pode iniciar conversa
 - opt-in é exigido quando o template/regra exigir
 - retries transitórios da Cloud API são tratados no adapter
+- webhook só processa eventos com `X-Hub-Signature-256` válido (HMAC do corpo com `WHATSAPP_APP_SECRET`)
 - webhook e scheduler registram contexto auditável
 
 ## Observabilidade externa
