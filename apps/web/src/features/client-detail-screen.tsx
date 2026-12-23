@@ -429,7 +429,7 @@ export function ClientDetailScreen({ clientId }: { clientId: string }) {
         </SectionCard>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <SectionCard title={t('clientDetail.events.title')} description={t('clientDetail.events.description')}>
           <form
             className="grid gap-3"
