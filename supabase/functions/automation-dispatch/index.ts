@@ -9,6 +9,7 @@ import {
   sendPersistedMessage,
 } from '../_shared/communications.ts';
 import { captureEdgeError, captureEdgeMessage } from '../_shared/observability.ts';
+import { formatMessageDateTime } from '../../../packages/core/src/formatters.ts';
 
 type RuleRow = {
   id: string;
@@ -103,37 +104,28 @@ function buildExecutionKey(input: {
 
 function buildParameters(input: {
   client: { full_name: string };
-  professional: { full_name: string; business_name: string };
+  professional: { full_name: string; business_name: string; timezone?: string | null };
   appointment?: AppointmentRow;
   event?: EventRow;
 }) {
-  const appointmentDate = input.appointment?.starts_at
-    ? new Date(input.appointment.starts_at)
+  // As Edge Functions rodam em UTC: sem o fuso, a cliente receberia o horário 3 horas adiantado.
+  const appointmentAt = input.appointment?.starts_at
+    ? formatMessageDateTime(input.appointment.starts_at, input.professional.timezone)
     : null;
-  const eventDate = input.event?.event_date ? new Date(input.event.event_date) : null;
+  const eventAt = input.event?.event_date
+    ? formatMessageDateTime(input.event.event_date, input.professional.timezone)
+    : null;
 
   return {
     client_name: input.client.full_name,
     professional_name: input.professional.full_name,
     business_name: input.professional.business_name,
     appointment_title: input.appointment?.title ?? '',
-    appointment_date: appointmentDate
-      ? appointmentDate.toLocaleDateString('pt-BR')
-      : '',
-    appointment_time: appointmentDate
-      ? appointmentDate.toLocaleTimeString('pt-BR', {
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : '',
+    appointment_date: appointmentAt?.date ?? '',
+    appointment_time: appointmentAt?.time ?? '',
     event_title: input.event?.title ?? input.appointment?.title ?? '',
-    event_date: eventDate ? eventDate.toLocaleDateString('pt-BR') : '',
-    event_time: eventDate
-      ? eventDate.toLocaleTimeString('pt-BR', {
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : '',
+    event_date: eventAt?.date ?? '',
+    event_time: eventAt?.time ?? '',
     location: input.appointment?.location ?? input.event?.location ?? '',
   };
 }
@@ -315,6 +307,7 @@ Deno.serve(async (request) => {
       auth_user_id: string;
       full_name: string;
       business_name: string;
+      timezone?: string | null;
       whatsapp_phone: string;
       whatsapp_phone_number_id?: string | null;
     }> = [];
@@ -327,7 +320,7 @@ Deno.serve(async (request) => {
       const professionalsResponse = await service
         .from('professionals')
         .select(
-          'id,auth_user_id,full_name,business_name,whatsapp_phone,whatsapp_phone_number_id',
+          'id,auth_user_id,full_name,business_name,timezone,whatsapp_phone,whatsapp_phone_number_id',
         )
         .not('whatsapp_phone_number_id', 'is', null);
 
@@ -340,6 +333,7 @@ Deno.serve(async (request) => {
         auth_user_id: string;
         full_name: string;
         business_name: string;
+        timezone?: string | null;
         whatsapp_phone: string;
         whatsapp_phone_number_id?: string | null;
       }>;

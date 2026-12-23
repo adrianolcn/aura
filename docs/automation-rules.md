@@ -25,6 +25,11 @@ Cada rodada cria:
 - gere nova `execution_key`
 - revise `notification_logs` e `dispatchRuns` antes de reenfileirar
 
+## Data e hora nas mensagens
+
+- `appointment_date`, `appointment_time`, `event_date` e `event_time` saem no fuso de `professionals.timezone`
+- sem fuso ou com valor inválido, vale `America/Sao_Paulo`
+
 ## Regras operacionais
 
 - `appointment_confirmation`
