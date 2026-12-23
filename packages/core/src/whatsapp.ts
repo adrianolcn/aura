@@ -316,6 +316,23 @@ export function parseWhatsAppWebhookEvents(payload: unknown): WhatsAppNormalized
   return events;
 }
 
+const MESSAGE_STATUS_RANK: Record<string, number> = {
+  pending: 0,
+  accepted: 1,
+  sent: 2,
+  failed: 3,
+  delivered: 4,
+  read: 5,
+};
+
+/**
+ * A Meta não garante a ordem dos eventos de status: um `delivered` pode chegar depois do `read`.
+ * Só avança; status desconhecido no histórico não bloqueia a atualização.
+ */
+export function shouldAdvanceMessageStatus(current: string, next: string) {
+  return (MESSAGE_STATUS_RANK[next] ?? 0) > (MESSAGE_STATUS_RANK[current] ?? -1);
+}
+
 export async function sendWhatsAppCloudRequest(
   config: WhatsAppCloudConfig,
   payload: Record<string, unknown>,

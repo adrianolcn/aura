@@ -4,6 +4,7 @@ import {
   normalizePhone,
   sendWhatsAppTemplateMessage,
   sendWhatsAppTextMessage,
+  shouldAdvanceMessageStatus,
 } from '../../../packages/core/src/whatsapp.ts';
 
 type DbClient = ReturnType<typeof createClient>;
@@ -301,14 +302,15 @@ export async function ensureConversation(
         professional_id: input.professionalId,
         client_id: input.clientId,
         channel: 'whatsapp',
-        external_thread_id: input.externalThreadId ?? null,
+        // Campo ausente fica fora do upsert: ao reabrir uma conversa que já existe, o resumo dela não é apagado.
+        external_thread_id: input.externalThreadId,
         client_phone: input.clientPhone,
-        last_message_at: input.lastMessageAt ?? null,
+        last_message_at: input.lastMessageAt,
         last_inbound_at: input.lastMessageDirection === 'inbound' ? input.lastMessageAt ?? null : undefined,
         last_outbound_at: input.lastMessageDirection === 'outbound' ? input.lastMessageAt ?? null : undefined,
-        last_message_preview: input.lastMessagePreview ?? null,
-        last_message_direction: input.lastMessageDirection ?? null,
-        last_message_status: input.lastMessageStatus ?? null,
+        last_message_preview: input.lastMessagePreview,
+        last_message_direction: input.lastMessageDirection,
+        last_message_status: input.lastMessageStatus,
         status: 'active',
       },
       {
@@ -357,6 +359,41 @@ export async function updateConversationSnapshot(
   }
 
   return response.data as ConversationRow;
+}
+
+/** Reflete o status na lista de conversas só quando a mensagem ainda é a última: preview, data e direção não mudam. */
+export async function updateLastMessageStatus(
+  service: DbClient,
+  input: {
+    conversationId: string;
+    messageId: string;
+    status: string;
+  },
+) {
+  const latest = await service
+    .from('messages')
+    .select('id')
+    .eq('conversation_id', input.conversationId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (latest.error) {
+    throw new Error(latest.error.message);
+  }
+
+  if (!latest.data || String(latest.data.id) !== input.messageId) {
+    return;
+  }
+
+  const response = await service
+    .from('conversations')
+    .update({ last_message_status: input.status })
+    .eq('id', input.conversationId);
+
+  if (response.error) {
+    throw new Error(response.error.message);
+  }
 }
 
 export async function findOptIn(
@@ -591,15 +628,19 @@ export async function updateMessageDelivery(
   service: DbClient,
   input: {
     messageId: string;
+    currentStatus: string;
     status: string;
     occurredAt: string;
     errorMessage?: string;
   },
 ) {
-  const patch: Record<string, JsonValue> = {
-    status: input.status,
-    error_message: input.errorMessage ?? null,
-  };
+  // Um evento atrasado ainda registra o próprio horário, mas não faz o status voltar.
+  const patch: Record<string, JsonValue> = shouldAdvanceMessageStatus(input.currentStatus, input.status)
+    ? {
+        status: input.status,
+        error_message: input.errorMessage ?? null,
+      }
+    : {};
 
   if (input.status === 'sent' || input.status === 'accepted') {
     patch.sent_at = input.occurredAt;
