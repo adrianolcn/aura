@@ -3,7 +3,7 @@ import type { TestGroup } from '../../../scripts/test-types.js';
 
 import type { BudgetInput, Client } from '@aura/types';
 
-import { buildClientTimeline, calculateBudgetTotals } from './services';
+import { assertBudgetDiscount, buildClientTimeline, calculateBudgetTotals } from './services';
 
 export const testGroup: TestGroup = {
   name: 'service helpers',
@@ -37,6 +37,32 @@ export const testGroup: TestGroup = {
           discountAmount: 50,
           totalAmount: 910,
         });
+      },
+    },
+    {
+      name: 'rejects a discount greater than the items, except when closing the budget',
+      run: () => {
+        const budget = (status: BudgetInput['status'], unitPrice: number, discountAmount: number): BudgetInput => ({
+          clientId: '7e137864-23f4-4a38-8a56-9a4595bf2294',
+          eventId: '6500fadc-60c2-4c7f-b602-795f2d7258f4',
+          status,
+          currency: 'BRL',
+          discountAmount,
+          items: [{ description: 'Noiva', quantity: 1, unitPrice }],
+        });
+
+        for (const status of ['draft', 'sent', 'approved'] as const) {
+          assert.throws(() => assertBudgetDiscount(budget(status, 100, 100.01)), {
+            code: 'validation_error',
+            userMessage: 'O desconto não pode ser maior que a soma dos itens do orçamento.',
+          });
+        }
+
+        assert.doesNotThrow(() => assertBudgetDiscount(budget('rejected', 100, 100.01)));
+        assert.doesNotThrow(() => assertBudgetDiscount(budget('expired', 100, 100.01)));
+        assert.doesNotThrow(() => assertBudgetDiscount(budget('sent', 100, 100)));
+        // Diferença só de ponto flutuante não é desconto maior.
+        assert.doesNotThrow(() => assertBudgetDiscount(budget('sent', 0.3, 0.1 + 0.2)));
       },
     },
 

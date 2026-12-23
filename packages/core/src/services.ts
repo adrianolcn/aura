@@ -501,6 +501,21 @@ export function calculateBudgetTotals(input: BudgetInput) {
   };
 }
 
+/** Compara em centavos. Proposta encerrada passa: as antigas com desconto inválido precisam poder ser recusadas. */
+export function assertBudgetDiscount(input: BudgetInput) {
+  if (input.status === 'rejected' || input.status === 'expired') {
+    return;
+  }
+
+  if (Math.round(calculateBudgetTotals(input).totalAmount * 100) < 0) {
+    throw new AppError({
+      code: 'validation_error',
+      message: 'Budget discount is greater than its subtotal.',
+      userMessage: 'O desconto não pode ser maior que a soma dos itens do orçamento.',
+    });
+  }
+}
+
 export function buildClientTimeline(snapshot: Omit<ClientWorkspaceSnapshot, 'timeline'>): TimelineEntry[] {
   const clientEntry: TimelineEntry = {
     id: snapshot.client.id,
@@ -1014,6 +1029,7 @@ export async function upsertBudget(
   try {
     const professionalId = await getProfessionalId(client);
     const payload = budgetInputSchema.parse(input);
+    assertBudgetDiscount(payload);
     const totals = calculateBudgetTotals(payload);
     const sentAt = payload.status === 'sent' ? new Date().toISOString() : null;
 
