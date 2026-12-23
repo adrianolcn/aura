@@ -47,6 +47,7 @@ import {
 import { getCurrentProfessional } from './auth';
 import { resolveBudgetSentAt } from './budget-sent-at';
 import { AppError, logError, toAppError, toUserMessage } from './errors';
+import { budgetStatusLabels, contractStatusLabels, messageStatusLabels } from './i18n';
 import type { AuraSupabaseClient } from './supabase';
 import { removeStorageFile, uploadStorageFile } from './uploads';
 import { countContractsInProgress, sumOpenBudgets, UPCOMING_APPOINTMENT_STATUSES } from './dashboard-rules';
@@ -527,6 +528,11 @@ export function buildClientTimeline(snapshot: Omit<ClientWorkspaceSnapshot, 'tim
     happenedAt: snapshot.client.createdAt,
   };
 
+  // The timeline is written in Portuguese, like the rest of its titles.
+  const budgetStatus = budgetStatusLabels['pt-BR'];
+  const contractStatus = contractStatusLabels['pt-BR'];
+  const messageStatus = messageStatusLabels['pt-BR'];
+
   const documentEntries = snapshot.documents
     .filter((item) => item.documentType !== 'contract')
     .map((item) => ({
@@ -564,7 +570,7 @@ export function buildClientTimeline(snapshot: Omit<ClientWorkspaceSnapshot, 'tim
     ...snapshot.budgets.map((item) => ({
       id: item.id,
       kind: 'budget' as const,
-      title: `Orçamento ${item.status}`,
+      title: `Orçamento: ${budgetStatus[item.status]}`,
       description: `${item.items.length} item(ns) • ${item.totalAmount.toFixed(2)}`,
       happenedAt: item.updatedAt ?? item.createdAt,
     })),
@@ -579,7 +585,7 @@ export function buildClientTimeline(snapshot: Omit<ClientWorkspaceSnapshot, 'tim
       id: item.id,
       kind: 'contract' as const,
       title: item.version?.fileName ?? 'Contrato',
-      description: item.status,
+      description: contractStatus[item.status],
       happenedAt: item.version?.uploadedAt ?? item.updatedAt ?? item.createdAt,
     })),
     ...(snapshot.conversation?.messages ?? []).map((item) => ({
@@ -588,14 +594,14 @@ export function buildClientTimeline(snapshot: Omit<ClientWorkspaceSnapshot, 'tim
       title: item.direction === 'inbound' ? 'Mensagem recebida' : 'Mensagem enviada',
       description:
         item.direction === 'outbound'
-          ? `${item.body} • status ${item.status}`
+          ? `${item.body} • ${messageStatus[item.status]}`
           : item.body,
       happenedAt: item.createdAt,
     })),
     ...snapshot.messageStatusEvents.map((item) => ({
       id: item.id,
       kind: 'message' as const,
-      title: `Status de mensagem: ${item.status}`,
+      title: `Status de mensagem: ${messageStatus[item.status]}`,
       description: item.externalMessageId ?? 'Atualização recebida do WhatsApp',
       happenedAt: item.occurredAt,
     })),

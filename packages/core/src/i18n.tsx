@@ -951,7 +951,7 @@ const appointmentTypeLabels: Record<
   },
 };
 
-const budgetStatusLabels: Record<SupportedLocale, Record<BudgetInput['status'], string>> = {
+export const budgetStatusLabels: Record<SupportedLocale, Record<BudgetInput['status'], string>> = {
   'pt-BR': {
     draft: 'Rascunho',
     sent: 'Enviado',
@@ -968,7 +968,7 @@ const budgetStatusLabels: Record<SupportedLocale, Record<BudgetInput['status'], 
   },
 };
 
-const contractStatusLabels: Record<SupportedLocale, Record<ContractInput['status'], string>> = {
+export const contractStatusLabels: Record<SupportedLocale, Record<ContractInput['status'], string>> = {
   'pt-BR': {
     draft: 'Rascunho',
     uploaded: 'Upload concluído',
@@ -985,7 +985,7 @@ const contractStatusLabels: Record<SupportedLocale, Record<ContractInput['status
   },
 };
 
-const messageStatusLabels: Record<SupportedLocale, Record<Message['status'], string>> = {
+export const messageStatusLabels: Record<SupportedLocale, Record<Message['status'], string>> = {
   'pt-BR': {
     pending: 'Pendente',
     accepted: 'Aceita',
